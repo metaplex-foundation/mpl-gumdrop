@@ -317,16 +317,15 @@ fn extract_verified_build_instruction(
     }
 
     // The otter-verify build record is per-program (its PDA is derived from the
-    // program address), so the program being upgraded must appear in the
-    // instruction's accounts. This rejects a record exported for a different
-    // program.
-    let references_program = instruction
-        .accounts
-        .iter()
-        .any(|meta| &meta.pubkey == expected_program);
-    if !references_program {
+    // program address). Both initialize and update take the accounts
+    // [build_params, authority, program_address, system_program], so the
+    // program being upgraded must sit at index 2. Checking the position (not
+    // just membership) rejects a record written for a different program that
+    // lists the upgraded program elsewhere in its accounts.
+    let program_account = instruction.accounts.get(2).map(|meta| &meta.pubkey);
+    if program_account != Some(expected_program) {
         return Err(format!(
-            "verified-build instruction does not reference the upgraded program {expected_program}"
+            "verified-build instruction program account (index 2) is not the upgraded program {expected_program}"
         )
         .into());
     }
